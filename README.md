@@ -8,6 +8,10 @@ service needs to clone in order to assemble the container image. The
 runtime image is published to
 [`ghcr.io/reiyoi95/reiyoi-video-runner:latest`](https://github.com/reiyoi95/reiyoi-video-runner/pkgs/container/reiyoi-video-runner).
 
+> **This repo is auto-regenerated** from a private monorepo by
+> `scripts/sync-public-runner.sh`. Do not edit files here directly —
+> changes will be overwritten on the next sync.
+
 ## What this image does
 
 Two operating modes share one image, picked via the `RUNNER_MODE`

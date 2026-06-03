@@ -1,15 +1,10 @@
-# Repo metadata + docs never need to enter the build context.
 .git
 .github
 README.md
 LICENSE.md
 .dockerignore
-
-# Local Python artifacts that shouldn't ship in the image.
 __pycache__/
 *.pyc
 *.pyo
 .pytest_cache/
-
-# Workflow README is reference only — the runtime doesn't read it.
 workflows/README.md
