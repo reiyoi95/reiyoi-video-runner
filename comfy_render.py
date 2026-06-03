@@ -156,19 +156,50 @@ def get_workflow_text(job):
 # LoRA slot
 # ---------------------------------------------------------------------------
 def ensure_lora(lora):
-    """Download an uploaded LoRA onto the box (cached). Returns its filename."""
+    """Download an uploaded LoRA onto the box (cached). Returns its filename.
+
+    Two source paths, in priority order:
+      1. lora["url"] — if the dispatcher (Worker) pre-mirrored this LoRA to
+         a CDN closer to the runner (e.g. Aliyun OSS for AutoDL workers in
+         China), the Worker will set this field on the job payload. We
+         fetch from there directly without the X-Video-Secret header
+         (OSS URLs are either public-read or pre-signed).
+      2. Worker proxy — fallback for any LoRA missing a `url` field, e.g.
+         the legacy on-box GCE path and RunPod-default jobs. Hits the
+         Worker which streams from R2_PRIVATE with the shared-secret
+         auth.
+
+    Cached on the box once downloaded — subsequent jobs in the same
+    batch / serverless warm-window reuse the file.
+    """
     filename = lora["filename"]
     dest = os.path.join(COMFY_LORA_DIR, filename)
     if os.path.exists(dest) and os.path.getsize(dest) > 0:
         return filename  # already downloaded earlier
     os.makedirs(COMFY_LORA_DIR, exist_ok=True)
-    log("info", "downloading LoRA", lora_id=lora.get("id"), filename=filename)
-    r = requests.get(
-        f"{WORKER_URL}/api/video-runner/lora/{lora['id']}",
-        headers={"X-Video-Secret": AGENT_SECRET},
-        timeout=600,
-        stream=True,
-    )
+    url = lora.get("url")
+    if url:
+        log(
+            "info",
+            "downloading LoRA from dispatcher-supplied URL",
+            lora_id=lora.get("id"),
+            filename=filename,
+            via="oss" if "aliyuncs" in url else "url",
+        )
+        r = requests.get(url, timeout=600, stream=True)
+    else:
+        log(
+            "info",
+            "downloading LoRA via Worker proxy",
+            lora_id=lora.get("id"),
+            filename=filename,
+        )
+        r = requests.get(
+            f"{WORKER_URL}/api/video-runner/lora/{lora['id']}",
+            headers={"X-Video-Secret": AGENT_SECRET},
+            timeout=600,
+            stream=True,
+        )
     r.raise_for_status()
     tmp = dest + ".part"
     with open(tmp, "wb") as f:
